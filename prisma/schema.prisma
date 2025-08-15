@@ -1,0 +1,80 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String?
+  timezone      String    @default("UTC")
+  emailVerified DateTime?
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts      Account[]
+  preferences   Preference?
+  actionLogs    ActionLog[]
+
+  @@map("users")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Preference {
+  id                  String   @id @default(cuid())
+  userId              String   @unique
+  workHours           Json     // { monday: { start: "09:00", end: "17:00" }, ... }
+  buffers             Json     // { before: 15, after: 15 }
+  considerTravelTime  Boolean  @default(false)
+  autoConfirm         Boolean  @default(false)
+  defaultDuration     Int      @default(60) // minutes
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("preferences")
+}
+
+model ActionLog {
+  id          String   @id @default(cuid())
+  userId      String
+  type        String   // create, update, cancel, find
+  rawText     String   @db.Text
+  parsedJson  Json?
+  resultJson  Json?
+  eventId     String?
+  idempotencyKey String? @unique
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("action_logs")
+}
